@@ -16,6 +16,11 @@ df = pd.read_csv(csv_url, quotechar='"', engine='python')
 df.columns = df.columns.str.strip()
 df.rename(columns={"Movie/TV Show Name": "Title", "Name": "Title"}, inplace=True)
 
+# Round every score column to 2 decimal places
+for col in df.columns:
+    if "Score" in col:
+        df[col] = pd.to_numeric(df[col], errors="coerce").round(2)
+        
 # Work out Type (Movie / TV Show / Short Film)
 if "Type" not in df.columns:
     df["Type"] = ""
