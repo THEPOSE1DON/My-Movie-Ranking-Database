@@ -49,7 +49,8 @@ input{width:100%;padding:10px 14px;border-radius:10px;border:1px solid var(--lin
 <aside id="panel"><button id="x" style="align-self:flex-end">Close ✕</button><h3 id="ptitle"></h3><div class="mut" id="pcount"></div><div id="plist"></div></aside>
 <script>
 const $=id=>document.getElementById(id);let ALL=[],type="All",TOP=[];
-const num=v=>{const n=parseFloat(v);return isNaN(n)?null:n};
+const num=v=>{const n=parseFloat(v);return isNaN(n)?null:Math.round(n*100)/100};
+const fmt=v=>{const n=parseFloat(v);return isNaN(n)?esc(v):+n.toFixed(2)};
 const split=s=>(s||"").split(",").map(x=>x.trim()).filter(Boolean);
 const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
 function tsv(s){const m=(s||"").match(/(\d+)\/(\d+)\/(\d+)[ ,]*(\d+)?:?(\d+)?:?(\d+)?/);if(m){let a=+m[1],b=+m[2],mo=a,da=b;if(a>12){mo=b;da=a}return new Date(+m[3],mo-1,da,+m[4]||0,+m[5]||0,+m[6]||0).getTime()}const p=Date.parse(s);return isNaN(p)?0:p}
@@ -75,21 +76,21 @@ function bars(id,entries,fmt=v=>v){
   setTimeout(()=>$(id).querySelectorAll(".fill").forEach(f=>f.style.width=f.dataset.w+"%"),50);
 }
 function group(data,fn){const g={};data.forEach(m=>fn(m).forEach(k=>(g[k]=g[k]||[]).push(m)));return g}
-function countUp(el,to,dec=0){const t0=performance.now();(function f(n){const p=Math.min((n-t0)/1200,1);el.textContent=(to*(1-Math.pow(1-p,3))).toFixed(dec);if(p<1)requestAnimationFrame(f)})(t0)}
+function countUp(el,to,dec=0){const t0=performance.now();(function f(n){const p=Math.min((n-t0)/1200,1);el.textContent=p<1?(to*(1-Math.pow(1-p,3))).toFixed(dec):+to.toFixed(dec);if(p<1)requestAnimationFrame(f)})(t0)}
 function render(){
   const d=ALL.filter(m=>type==="All"||m.type===type),sc=d.filter(m=>m.score!=null);
   $("sub").textContent=d.length+" titles ranked";
   const sorted=[...sc].sort((a,b)=>b.score-a.score);TOP=sorted.slice(0,30);
   const gG=group(d,m=>m.genres),topG=Object.entries(gG).sort((a,b)=>b[1].length-a[1].length)[0];
-  $("tiles").innerHTML=[["Titles watched",d.length,0],["Average score",avg(sc.map(m=>m.score)),1],["Highest score",sorted[0]?.score??0,1],["Genres",Object.keys(gG).length,0]]
+  $("tiles").innerHTML=[["Titles watched",d.length,0],["Average score",avg(sc.map(m=>m.score)),2],["Highest score",sorted[0]?.score??0,2],["Genres",Object.keys(gG).length,0]]
    .map(t=>`<div class="tile"><div class="big" data-to="${t[1]}" data-d="${t[2]}">0</div><div class="mut">${t[0]}</div></div>`).join("")
    +`<div class="tile"><div class="big" style="font-size:26px">${esc(topG?topG[0]:"–")}</div><div class="mut">Most-watched genre</div></div>`;
   document.querySelectorAll(".big[data-to]").forEach(e=>countUp(e,+e.dataset.to,+e.dataset.d));
   $("top").innerHTML=sorted.slice(0,10).map(itemHTML).join("");$("bot").innerHTML=sorted.slice(-10).reverse().map(itemHTML).join("");
   if(sc.length){const lo=Math.floor(sorted.at(-1).score),hi=Math.ceil(sorted[0].score)||1,n=10,w=(hi-lo)/n||1,b=[...Array(n)].map(()=>[]);
    sc.forEach(m=>b[Math.min(n-1,Math.floor((m.score-lo)/w))].push(m));const mx=Math.max(...b.map(x=>x.length),1);
-   $("hist").innerHTML=b.map((x,i)=>`<div data-i="${i}"><small>${x.length}</small><i style="height:0" data-h="${x.length/mx*120}"></i><small>${+(lo+i*w).toFixed(1)}</small></div>`).join("");
-   $("hist").querySelectorAll("div").forEach(e=>e.onclick=()=>{const i=e.dataset.i;openPanel("Scores "+(+(lo+i*w).toFixed(1))+"–"+(+(lo+(+i+1)*w).toFixed(1)),b[i])});
+   $("hist").innerHTML=b.map((x,i)=>`<div data-i="${i}"><small>${x.length}</small><i style="height:0" data-h="${x.length/mx*120}"></i><small>${+(lo+i*w).toFixed(2)}</small></div>`).join("");
+   $("hist").querySelectorAll("div").forEach(e=>e.onclick=()=>{const i=e.dataset.i;openPanel("Scores "+(+(lo+i*w).toFixed(2))+"–"+(+(lo+(+i+1)*w).toFixed(2)),b[i])});
    setTimeout(()=>$("hist").querySelectorAll("i").forEach(i=>i.style.height=i.dataset.h+"px"),50)}
   bars("genre",Object.entries(gG).map(([k,v])=>({k,items:v,v:v.length})).sort((a,b)=>b.v-a.v));
   bars("lang",Object.entries(group(d,m=>m.langs)).map(([k,v])=>({k,items:v,v:v.length})).sort((a,b)=>b.v-a.v));
@@ -109,7 +110,7 @@ function render(){
   list();
 }
 function openDetail(m){
-  const gsc=Object.keys(m.raw).filter(k=>/Score/.test(k)&&!/^(Ultimate|General) Score$/.test(k)&&m.raw[k]).map(k=>`<p>🎯 ${esc(k)}: ${esc(m.raw[k])}</p>`).join("");
+  const gsc=Object.keys(m.raw).filter(k=>/Score/.test(k)&&!/^(Ultimate|General) Score$/.test(k)&&m.raw[k]).map(k=>`<p>🎯 ${esc(k)}: ${fmt(m.raw[k])}</p>`).join("");
   $("dbody").innerHTML=`<img src="${esc(m.poster)}" alt="" onerror="this.style.display='none'"><h3 style="font-family:Fraunces,serif;margin:4px 0">${esc(m.title)} (${esc(m.year)})</h3><p class="mut">${m.type}</p><p>🏆 Ultimate Ranking: #${m.rank??"–"}</p><p>🎭 Genres: ${esc(m.genres.join(", ")||"–")}</p><p>🌐 Language(s): ${esc(m.langs.join(", ")||"–")}</p><p>⭐ Ultimate Score: ${m.score??"–"} | General Score: ${m.gs??"–"}</p>${gsc}${m.desc?`<p><b>📝 Description:</b> ${esc(m.desc)}</p>`:""}${m.comment?`<p><b>💭 My Comment:</b> ${esc(m.comment)}</p>`:""}<p class="mut">Logged: ${esc(m.ts||"–")}</p>`;
   $("detail").classList.add("open");
 }
